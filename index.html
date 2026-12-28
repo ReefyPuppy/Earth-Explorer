@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Earth Explorer — Prototype 5</title>
+
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071522;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#fff;touch-action:none}
+#scene{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+#top{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.pill{background:#081827d9;border:1px solid #ffffff25;border-radius:14px;padding:9px 12px;box-shadow:0 5px 20px #0005;font-size:12px}
+#title{font-weight:800;font-size:15px;letter-spacing:.3px}#hint{margin-top:3px;color:#b9d5e5;font-size:11px}
+#status{text-align:right;color:#d8edf8}
+#controls{position:fixed;left:0;right:0;bottom:0;height:185px;pointer-events:none}
+#joyBase{position:absolute;left:22px;bottom:22px;width:132px;height:132px;border-radius:50%;background:#d7efff20;border:2px solid #d7efff65;pointer-events:auto;touch-action:none;box-shadow:inset 0 0 22px #0004}
+#joyKnob{position:absolute;width:54px;height:54px;left:37px;top:37px;border-radius:50%;background:#eaf8ffdc;border:2px solid #fff;box-shadow:0 4px 12px #0006}
+#jump{position:absolute;right:25px;bottom:35px;width:82px;height:82px;border:2px solid #fff9;border-radius:50%;background:#1c8bd8df;color:white;font-size:15px;font-weight:800;pointer-events:auto;box-shadow:0 5px 18px #0007}
+#jump:active{transform:scale(.94);background:#36a9f4}
+#tip{position:fixed;left:50%;bottom:168px;transform:translateX(-50%);white-space:nowrap;background:#081827c9;padding:7px 11px;border-radius:10px;font-size:11px;color:#d8edf8}
+#loading{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#174d70 0%,#0b2942 38%,#061321 78%);color:#fff;z-index:20;transition:opacity .65s ease,visibility .65s ease}
+#loading.done{opacity:0;visibility:hidden;pointer-events:none}
+.load-stars{position:absolute;inset:0;opacity:.7;background-image:radial-gradient(2px 2px at 12% 20%,#fff9 50%,transparent 60%),radial-gradient(1px 1px at 28% 72%,#fff 50%,transparent 60%),radial-gradient(2px 2px at 78% 18%,#fff9 50%,transparent 60%),radial-gradient(1px 1px at 88% 66%,#fff 50%,transparent 60%),radial-gradient(1px 1px at 62% 84%,#fff 50%,transparent 60%),radial-gradient(2px 2px at 42% 12%,#fff9 50%,transparent 60%);background-size:420px 360px;animation:starDrift 28s linear infinite}
+@keyframes starDrift{to{transform:translate3d(-35px,20px,0)}}
+.load-orbit{position:absolute;width:min(76vw,510px);aspect-ratio:1;border:1px solid #80d9ff24;border-radius:50%;box-shadow:0 0 70px #28a9e933,inset 0 0 70px #28a9e91a;transform:rotate(-18deg) scaleY(.34)}
+.load-planet{position:absolute;width:min(48vw,310px);aspect-ratio:1;border-radius:50%;left:50%;top:39%;transform:translate(-50%,-50%);background:radial-gradient(circle at 34% 28%,#a7e0c1 0 5%,#438e83 15%,#17618a 42%,#0a3157 70%,#061a36 100%);box-shadow:inset -25px -12px 45px #020b20aa,0 0 55px #35b8ff55,0 0 130px #2a91cf25;overflow:hidden}
+.load-planet:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 30% 30%,#91b878 0 8%,transparent 9%),radial-gradient(ellipse at 60% 43%,#85ae70 0 13%,transparent 14%),radial-gradient(ellipse at 42% 68%,#9dbb7c 0 10%,transparent 11%),linear-gradient(110deg,transparent 35%,#061a35aa 80%);filter:blur(2px);transform:rotate(-20deg) scale(1.15)}
+.load-planet:after{content:"";position:absolute;inset:-8%;border-radius:50%;border:1px solid #b9efff55;box-shadow:inset 9px 4px 22px #b5f1ff22}
+.load-panel{position:absolute;left:50%;top:72%;transform:translate(-50%,-50%);width:min(86vw,430px);text-align:center;padding:0 8px}
+.load-brand{font-size:clamp(22px,5vw,34px);font-weight:900;letter-spacing:.16em;text-shadow:0 3px 18px #0008}
+.load-sub{margin-top:8px;color:#b7d9e9;font-size:12px;letter-spacing:.2em;text-transform:uppercase}
+.load-track{height:9px;margin:27px 0 10px;border-radius:99px;background:#ffffff20;border:1px solid #ffffff26;overflow:hidden;box-shadow:inset 0 2px 5px #0005}
+#loadFill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#48d6d0,#6cbcff,#d1f7ff);box-shadow:0 0 16px #55cfffaa;transition:width .22s ease}
+.load-meta{display:flex;justify-content:space-between;color:#c5dce8;font-size:11px}
+#loadPercent{font-variant-numeric:tabular-nums;font-weight:800;color:#fff}
+.load-tip{margin-top:22px;color:#9dbdce;font-size:11px}
+@media(min-width:800px){#joyBase{left:34px;bottom:30px}#jump{right:38px;bottom:42px}#tip{bottom:180px}}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="loading">
+ <div class="load-stars"></div><div class="load-orbit"></div><div class="load-planet"></div>
+ <div class="load-panel">
+  <div class="load-brand">EARTH EXPLORER</div>
+  <div class="load-sub">A world without boundaries</div>
+  <div class="load-track"><div id="loadFill"></div></div>
+  <div class="load-meta"><span id="loadMessage">Preparing the world…</span><span id="loadPercent">0%</span></div>
+  <div class="load-tip" id="loadCount">0 of 5 world components ready</div>
+ </div>
+</div>
+<div id="top">
+ <div class="pill"><div id="title">🌍 EARTH EXPLORER</div><div id="hint">Prototype 5 · 3D world + walking</div></div>
+ <div class="pill" id="status">Loading world</div>
+</div>
+<div id="tip">Move with the joystick · Tap JUMP</div>
+<div id="controls"><div id="joyBase"><div id="joyKnob"></div></div><button id="jump">JUMP</button></div>
+<script type="module">
+const loadingScreen=document.querySelector('#loading');
+const loadFill=document.querySelector('#loadFill');
+const loadPercent=document.querySelector('#loadPercent');
+const loadMessage=document.querySelector('#loadMessage');
+let loadedParts=0;
+const totalParts=5;
+function markLoaded(message){
+ loadedParts=Math.min(totalParts,loadedParts+1);
+ const pct=Math.round(loadedParts/totalParts*100);
+ loadMessage.textContent=message;
+ loadFill.style.width=pct+'%';
+ loadPercent.textContent=pct+'%';
+ document.querySelector('#loadCount').textContent=loadedParts+' of '+totalParts+' world components ready';
+}
+function finishLoading(){
+ loadMessage.textContent='Ready to explore!';
+ loadFill.style.width='100%';loadPercent.textContent='100%';
+ document.querySelector('#loadCount').textContent='All '+totalParts+' world components ready';
+ setTimeout(()=>loadingScreen.classList.add('done'),350);
+}
+let THREE;
+try {
+ const mod = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+ THREE = mod;
+} catch (firstError) {
+ try {
+  const mod = await import('https://unpkg.com/three@0.160.0/build/three.module.js');
+  THREE = mod;
+ } catch (secondError) {
+  loadMessage.textContent='3D engine could not download. Check internet access, then reload.';
+  document.querySelector('#loadCount').textContent='Engine download failed';
+  loadPercent.textContent='!';
+  loadFill.style.background='#f08b73';
+  throw secondError;
+ }
+}
+{
+const mount=document.querySelector('#scene'), status=document.querySelector('#status');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x071522);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1000);
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=false; mount.appendChild(renderer.domElement);markLoaded('3D engine ready');
+scene.add(new THREE.HemisphereLight(0xb9dcff,0x263c2b,2.0));
+const sun=new THREE.DirectionalLight(0xffffff,2.5);sun.position.set(-8,12,8);sun.castShadow=true;scene.add(sun);
+
+const R=3.4;
+const ocean=new THREE.Mesh(new THREE.SphereGeometry(R,64,40),new THREE.MeshStandardMaterial({color:0x176b9b,roughness:.92,metalness:.02}));
+ocean.position.set(0,1.0,-5.8);scene.add(ocean);markLoaded('Building the planet…');
+// Draw a simple equirectangular map texture with recognisable continent silhouettes.
+const c=document.createElement('canvas');c.width=1024;c.height=512;const ctx=c.getContext('2d');
+ctx.fillStyle='#176b9b';ctx.fillRect(0,0,c.width,c.height);
+const land='#6c9b63', edge='#a8c78b';
+const shapes=[
+[[-168,70],[-145,72],[-125,60],[-118,50],[-124,40],[-117,30],[-105,23],[-97,18],[-90,20],[-82,9],[-77,8],[-80,25],[-74,40],[-60,50],[-65,60],[-85,70],[-110,75],[-140,72]],
+[[-82,12],[-70,10],[-60,5],[-50,-5],[-44,-18],[-50,-30],[-55,-42],[-68,-55],[-74,-40],[-78,-20]],
+[[-10,36],[-10,50],[-5,58],[10,70],[30,72],[45,60],[35,50],[40,42],[30,35],[15,36],[5,43]],
+[[-18,35],[5,37],[30,31],[42,12],[50,-12],[35,-35],[18,-35],[5,-25],[-5,-5],[-15,12]],
+[[30,70],[60,75],[100,72],[130,60],[160,60],[180,50],[160,42],[140,35],[125,20],[110,5],[95,8],[80,20],[65,25],[55,40],[40,45]],
+[[112,-10],[130,-12],[145,-20],[153,-28],[145,-40],[130,-43],[115,-32]],
+[[45,-13],[50,-15],[49,-25],[44,-24]],
+[[130,32],[140,35],[145,43],[140,45],[135,40]],
+[[95,5],[110,0],[120,-5],[130,-8],[125,-2],[115,2]],
+[[-8,58],[-5,59],[-3,55],[-6,50],[-9,52]],
+[[166,-34],[178,-38],[175,-46],[168,-45]],
+[[-25,65],[-18,70],[-22,80],[-40,82],[-52,75],[-45,65]]
+];
+function project(lon,lat){return [(lon+180)/360*c.width,(90-lat)/180*c.height]}
+ctx.fillStyle=land;ctx.strokeStyle=edge;ctx.lineWidth=3;
+for(const poly of shapes){ctx.beginPath();poly.forEach((p,i)=>{const [x,y]=project(...p);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.closePath();ctx.fill();ctx.stroke()}
+const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+ocean.material.map=tex;ocean.material.color.set(0xffffff);ocean.material.needsUpdate=true;markLoaded('Continents added…');
+
+// Soft atmosphere rim.
+const atmosphere=new THREE.Mesh(new THREE.SphereGeometry(R*1.018,64,48),new THREE.MeshBasicMaterial({color:0x4db8ff,transparent:true,opacity:.10,side:THREE.BackSide}));atmosphere.position.copy(ocean.position);scene.add(atmosphere);
+
+// Ground-level starter island and a tiny person, so the prototype has something to walk around.
+const ground=new THREE.Mesh(new THREE.CircleGeometry(2.1,64),new THREE.MeshStandardMaterial({color:0x719b62,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.set(0,-1.4,0);ground.receiveShadow=true;scene.add(ground);
+const path=new THREE.Mesh(new THREE.RingGeometry(.55,.62,48),new THREE.MeshStandardMaterial({color:0xcab98c}));path.rotation.x=-Math.PI/2;path.position.set(0,-1.37,0);scene.add(path);
+function makePerson(x,z,shirt=0x2e83d3){
+ const g=new THREE.Group();g.position.set(x,-1.4,z);
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.28,4,8),new THREE.MeshStandardMaterial({color:shirt}));body.position.y=.34;body.castShadow=true;g.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.105,16,12),new THREE.MeshStandardMaterial({color:0xe5b88f}));head.position.y=.59;head.castShadow=true;g.add(head);
+ const legs=new THREE.Mesh(new THREE.BoxGeometry(.18,.22,.12),new THREE.MeshStandardMaterial({color:0x26344b}));legs.position.y=.12;g.add(legs);
+ scene.add(g);return g;
+}
+const player=makePerson(0,0,0x277fd1);
+const people=[makePerson(.85,.25,0xd15b4b),makePerson(-.75,-.4,0xe0b84e),makePerson(.3,-1.05,0x8056ba)];markLoaded('People placed…');
+// Add simple trees around the starter area.
+for(const [x,z] of [[1.5,.7],[-1.5,.7],[1.35,-1.1],[-1.4,-1.2]]){
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.045,.06,.35,8),new THREE.MeshStandardMaterial({color:0x765036}));trunk.position.set(x,-1.22,z);scene.add(trunk);
+ const crown=new THREE.Mesh(new THREE.ConeGeometry(.28,.7,8),new THREE.MeshStandardMaterial({color:0x28794b}));crown.position.set(x,-.72,z);scene.add(crown);
+}
+let pos=new THREE.Vector3(0,0,0), velocityY=0, jumping=false, yaw=0;
+camera.position.set(0,1.7,8);
+let joy={x:0,y:0}, active=false;
+const base=document.querySelector('#joyBase'),knob=document.querySelector('#joyKnob');
+function joyMove(e){const r=base.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const max=42,len=Math.hypot(dx,dy);if(len>max){dx*=max/len;dy*=max/len}joy.x=dx/max;joy.y=dy/max;knob.style.transform=`translate(${dx}px,${dy}px)`}
+base.addEventListener('pointerdown',e=>{active=true;base.setPointerCapture(e.pointerId);joyMove(e)});
+base.addEventListener('pointermove',e=>{if(active)joyMove(e)});
+function resetJoy(){active=false;joy={x:0,y:0};knob.style.transform='translate(0,0)'}
+base.addEventListener('pointerup',resetJoy);base.addEventListener('pointercancel',resetJoy);
+document.querySelector('#jump').addEventListener('pointerdown',e=>{e.preventDefault();if(!jumping){velocityY=4.5;jumping=true}});
+markLoaded('Environment ready…');
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space'&&!jumping){velocityY=4.5;jumping=true}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let last=performance.now();
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;
+ const ix=joy.x+(keys.d?1:0)-(keys.a?1:0), iz=joy.y+(keys.s?1:0)-(keys.w?1:0);
+ const move=new THREE.Vector3(ix,0,iz);if(move.length()>1)move.normalize();
+ pos.x+=move.x*2.4*dt;pos.z+=move.z*2.4*dt;pos.x=THREE.MathUtils.clamp(pos.x,-1.85,1.85);pos.z=THREE.MathUtils.clamp(pos.z,-1.85,1.85);
+ if(move.lengthSq()>.01)player.rotation.y=Math.atan2(move.x,move.z);
+ if(jumping){velocityY-=10*dt;player.position.y+=velocityY*dt;if(player.position.y<=-1.4){player.position.y=-1.4;velocityY=0;jumping=false}}
+ player.position.x=pos.x;player.position.z=pos.z;
+ const target=new THREE.Vector3(pos.x,1.2,pos.z+6.2);camera.position.lerp(target,Math.min(1,dt*4));camera.lookAt(pos.x,-.8,pos.z-1.2);
+ // Keep the globe visible behind the starter walking area.
+ ocean.rotation.y+=dt*.012;
+ status.innerHTML='🌐 World prototype<br><span style="color:#9fc3d7">Walking around a 3D Earth</span>';
+ renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+markLoaded('Controls ready…');
+finishLoading();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+}
+</script>
+<script>
+window.addEventListener('error',function(e){
+ const screen=document.querySelector('#loading');
+ if(screen && !screen.classList.contains('done')){
+  const msg=document.querySelector('#loadMessage');
+  if(msg)msg.textContent='Could not load the 3D engine. Check your internet connection and reload.';
+  const pct=document.querySelector('#loadPercent');if(pct)pct.textContent='!';
+ }
+});
+</script>
+</body></html>
